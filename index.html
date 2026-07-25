@@ -1,0 +1,418 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>TV Beladona — Painel</title>
+<style>
+  :root { --bg:#0f0d10; --card:#1b171c; --card2:#221d24; --line:#2c262e; --gold:#c8a24a;
+          --text:#f2ece4; --muted:#9b9098; --green:#5cb85c; --red:#e05b5b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:14px 20px;
+           border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--bg); z-index:10; }
+  header h1 { font-size:16px; margin:0; letter-spacing:.5px; }
+  header .right { display:flex; gap:10px; align-items:center; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--muted);
+           padding:8px 12px; border-radius:8px; font-size:13px; cursor:pointer; }
+  main { max-width:1100px; margin:0 auto; padding:20px; display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:820px){ main{ grid-template-columns:1fr; padding:14px; gap:14px; } }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; }
+  .panel h2 { font-size:13px; margin:0 0 12px; color:var(--gold); text-transform:uppercase; letter-spacing:1px; }
+  .btn { background:var(--gold); color:#1a1410; border:0; padding:10px 14px; border-radius:8px; font-weight:700; cursor:pointer; font-size:13px; }
+  .btn.sm { padding:6px 10px; font-size:12px; }
+  .btn.danger { background:transparent; color:var(--red); border:1px solid var(--red); }
+  input, select { background:#120f13; border:1px solid var(--line); color:var(--text); padding:10px 11px; border-radius:8px; font-size:14px; width:100%; }
+  label.fld { display:block; font-size:11px; color:var(--muted); margin:10px 0 4px; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .row.wrap { flex-wrap:wrap; }
+  .list { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  .item { background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; display:flex; align-items:center; gap:10px; }
+  .item .title { flex:1; font-size:14px; overflow:hidden; }
+  .item .title small { color:var(--muted); }
+  .badge { font-size:11px; padding:2px 7px; border-radius:6px; border:1px solid var(--line); color:var(--muted); flex:none; }
+  .cap { display:inline-block; margin-top:2px; font-size:12px; color:var(--gold); }
+  .screen { cursor:pointer; }
+  .dot { width:9px; height:9px; border-radius:50%; flex:none; }
+  .dot.on { background:var(--green); box-shadow:0 0 8px var(--green); }
+  .dot.off { background:var(--red); } .dot.idle { background:#7a7; opacity:.4; }
+  .muted { color:var(--muted); font-size:12px; }
+  .up { margin-top:14px; padding-top:14px; border-top:1px dashed var(--line); }
+  progress { width:100%; height:8px; }
+  .pill { font-size:11px; padding:2px 8px; border-radius:20px; border:1px solid var(--line); color:var(--muted); }
+  .empty { color:var(--muted); font-size:13px; padding:8px 0; }
+  dialog { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:20px; width:min(560px,95vw); }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  .chk { display:flex; align-items:center; gap:10px; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card2); }
+  .chk input { width:auto; }
+  .ord { display:flex; flex-direction:column; gap:2px; }
+  .ord button { background:transparent; border:1px solid var(--line); color:var(--muted); border-radius:5px; width:24px; height:18px; line-height:1; cursor:pointer; font-size:11px; }
+  code { background:#120f13; padding:2px 6px; border-radius:5px; font-size:12px; color:var(--gold); }
+  .days { display:flex; gap:6px; flex-wrap:wrap; }
+  .day { border:1px solid var(--line); border-radius:8px; padding:8px 10px; cursor:pointer; font-size:13px; background:var(--card2); color:var(--muted); }
+  .day.on { background:var(--gold); color:#1a1410; border-color:var(--gold); font-weight:700; }
+  .sched { background:var(--card2); border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .hidden { display:none !important; }
+  h3 { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin:16px 0 6px; }
+  /* Gate */
+  #gate { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:var(--bg); z-index:50; padding:16px; }
+  #gate .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:30px; width:min(360px,94vw); }
+  #gate h1 { font-size:20px; margin:0 0 4px; } #gate .sub { color:var(--muted); font-size:13px; margin-bottom:20px; }
+  #gate .err { color:#e88; font-size:13px; margin-top:12px; min-height:18px; }
+</style>
+</head>
+<body>
+<div id="gate">
+  <form class="card" id="gateForm">
+    <h1>Botica Beladona · TV</h1>
+    <div class="sub" id="gateSub">Painel de vídeos das unidades</div>
+    <label class="fld" id="gateLabel">Senha</label>
+    <input id="gatePw" type="password" autocomplete="current-password" autofocus />
+    <input id="gatePw2" type="password" placeholder="Repita a senha" class="hidden" style="margin-top:8px" />
+    <button class="btn" style="width:100%;margin-top:16px" id="gateBtn" type="submit">Entrar</button>
+    <div class="err" id="gateErr"></div>
+  </form>
+</div>
+
+<header class="hidden" id="hdr">
+  <h1>Botica Beladona · TV</h1>
+  <div class="right"><span class="muted" id="clock"></span><button class="ghost" onclick="logout()">Sair</button></div>
+</header>
+
+<main class="hidden" id="app">
+  <section class="panel">
+    <h2>Telas / Unidades</h2>
+    <div class="row wrap">
+      <input id="scCode" placeholder="Código (ex.: JANDAIA)" style="text-transform:uppercase;flex:1;min-width:140px" />
+      <input id="scName" placeholder="Nome (ex.: Loja Jandaia)" style="flex:1;min-width:140px" />
+      <button class="btn" onclick="addScreen()">+ Tela</button>
+    </div>
+    <div class="list" id="screens"></div>
+    <div class="up muted">Cada Fire Stick usa o <b>código</b> da tela na primeira abertura.</div>
+  </section>
+
+  <section class="panel">
+    <h2>Biblioteca (vídeos e imagens)</h2>
+    <label class="fld">Título (opcional)</label>
+    <input id="vTitle" placeholder="Ex.: Promo Sérum" />
+    <div class="row" style="margin-top:8px">
+      <div style="flex:1"><label class="fld">Preço / legenda sobre o conteúdo (opcional)</label>
+        <input id="vCap" placeholder="Ex.: R$ 49,90" /></div>
+      <div style="width:130px"><label class="fld">Imagem: seg</label>
+        <input id="vDur" type="number" min="2" max="60" value="8" /></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <input id="vFile" type="file" accept="video/mp4,video/webm,image/jpeg,image/png,image/webp" />
+      <button class="btn" id="upBtn" onclick="uploadMedia()">Enviar</button>
+    </div>
+    <progress id="upProg" value="0" max="100" style="display:none"></progress>
+    <div class="muted" id="upMsg"></div>
+    <div class="list" id="media"></div>
+  </section>
+</main>
+
+<!-- Dialog: tela (playlist padrão + agendamentos) -->
+<dialog id="dlg">
+  <h2 id="dlgTitle" style="color:var(--gold);margin-top:0">Tela</h2>
+  <div class="muted" id="dlgStatus" style="margin-bottom:6px"></div>
+  <h3>Playlist padrão <span style="text-transform:none">(quando nenhum agendamento está ativo)</span></h3>
+  <div id="dlgList" class="list"></div>
+  <div class="row" style="margin-top:10px;justify-content:flex-end">
+    <button class="btn sm" onclick="savePlaylist()">Salvar playlist padrão</button>
+  </div>
+  <h3>Agendamentos <span style="text-transform:none">(playlist por horário/dia)</span></h3>
+  <div id="schedList" class="list"></div>
+  <div class="row" style="margin-top:10px;justify-content:space-between">
+    <button class="btn danger sm" onclick="removeScreen()">Excluir tela</button>
+    <div class="row">
+      <button class="btn sm" onclick="openSchedule()">+ Agendamento</button>
+      <button class="ghost" onclick="dlg.close()">Fechar</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Dialog: agendamento -->
+<dialog id="schedDlg">
+  <h2 style="color:var(--gold);margin-top:0">Agendamento</h2>
+  <label class="fld">Nome (opcional)</label>
+  <input id="sLabel" placeholder="Ex.: Promoção da manhã" />
+  <label class="fld">Dias da semana <span class="muted">(nenhum marcado = todos)</span></label>
+  <div class="days" id="sDays"></div>
+  <div class="row" style="margin-top:10px">
+    <div style="flex:1"><label class="fld">Início</label><input id="sStart" type="time" value="08:00" /></div>
+    <div style="flex:1"><label class="fld">Fim</label><input id="sEnd" type="time" value="12:00" /></div>
+  </div>
+  <label class="fld">Conteúdo deste horário</label>
+  <div id="sList" class="list"></div>
+  <div class="row" style="margin-top:16px;justify-content:space-between">
+    <button class="btn danger sm" id="sDel" onclick="deleteSchedule()">Excluir</button>
+    <div class="row"><button class="ghost" onclick="schedDlg.close()">Cancelar</button>
+      <button class="btn" onclick="saveSchedule()">Salvar</button></div>
+  </div>
+</dialog>
+
+<!-- Dialog: editar mídia -->
+<dialog id="mediaDlg">
+  <h2 style="color:var(--gold);margin-top:0">Editar item</h2>
+  <label class="fld">Título</label><input id="mTitle" />
+  <label class="fld">Preço / legenda</label><input id="mCap" placeholder="Ex.: R$ 49,90" />
+  <div id="mDurWrap"><label class="fld">Duração da imagem (seg)</label><input id="mDur" type="number" min="2" max="60" /></div>
+  <div class="row" style="margin-top:16px;justify-content:flex-end">
+    <button class="ghost" onclick="mediaDlg.close()">Cancelar</button>
+    <button class="btn" onclick="saveMedia()">Salvar</button>
+  </div>
+</dialog>
+
+<script>
+const SUPA_URL = "https://lqiaohtaslernvnblfci.supabase.co";
+const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxxaWFvaHRhc2xlcm52bmJsZmNpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzgzNDg4OTYsImV4cCI6MjA5MzkyNDg5Nn0.HPyKItSYMdJXXfa69Aogm3z9wCPi4tIY84BtwAvzoos";
+const REST = SUPA_URL + "/rest/v1", FN = SUPA_URL + "/functions/v1/tv-admin";
+const H = { "apikey": ANON, "Authorization": "Bearer " + ANON, "Content-Type": "application/json" };
+let PW = sessionStorage.getItem("tv_pw") || null;
+const DAYS = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+
+async function adminCall(action, extra){
+  const r=await fetch(FN,{method:"POST",headers:H,body:JSON.stringify(Object.assign({action,password:PW},extra||{}))});
+  const j=await r.json().catch(()=>({})); if(!r.ok) throw new Error(j.error||("erro "+r.status)); return j;
+}
+async function rest(path){ const r=await fetch(REST+path,{headers:H}); return r.json(); }
+
+let MEDIA=[], SCREENS=[], SCHEDULES=[], editing=null, schedEditing=null, mediaEditing=null;
+const dlg=document.getElementById("dlg"), schedDlg=document.getElementById("schedDlg"), mediaDlg=document.getElementById("mediaDlg");
+
+function fmtSize(b){ if(!b) return "—"; const mb=b/1048576; return mb<1000?mb.toFixed(1)+" MB":(mb/1024).toFixed(2)+" GB"; }
+function fmtDur(s){ if(!s) return ""; const m=Math.floor(s/60), ss=Math.round(s%60); return `${m}:${String(ss).padStart(2,"0")}`; }
+function ago(iso){ if(!iso) return "nunca visto"; const d=(Date.now()-new Date(iso))/1000;
+  if(d<90) return "agora mesmo"; if(d<3600) return Math.round(d/60)+" min atrás"; if(d<86400) return Math.round(d/3600)+"h atrás"; return Math.round(d/86400)+"d atrás"; }
+function online(iso){ return iso && (Date.now()-new Date(iso))<10*60*1000; }
+function esc(t){ return String(t||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function minToHHMM(m){ return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); }
+function hhmmToMin(s){ const[a,b]=(s||"0:0").split(":").map(Number); return a*60+b; }
+function daysLabel(arr){ if(!arr||!arr.length) return "todos os dias"; return arr.slice().sort().map(d=>DAYS[d]).join(", "); }
+
+// ===== Gate =====
+let gateMode="login";
+async function initGate(){
+  try{ const s=await adminCall("status");
+    if(!s.hasPassword){ showCreate(); return; }
+    if(PW){ try{ await adminCall("login"); enterApp(); return; }catch(_){ PW=null; sessionStorage.removeItem("tv_pw"); } }
+    showLogin();
+  }catch(e){ document.getElementById("gateErr").textContent="Falha ao conectar ao servidor."; }
+}
+function showLogin(){ gateMode="login"; document.getElementById("gateSub").textContent="Entre com a senha do painel";
+  document.getElementById("gateLabel").textContent="Senha"; document.getElementById("gatePw2").classList.add("hidden");
+  document.getElementById("gateBtn").textContent="Entrar"; }
+function showCreate(){ gateMode="create"; document.getElementById("gateSub").textContent="Primeiro acesso — crie a senha do painel";
+  document.getElementById("gateLabel").textContent="Nova senha"; document.getElementById("gatePw2").classList.remove("hidden");
+  document.getElementById("gateBtn").textContent="Criar senha e entrar"; }
+document.getElementById("gateForm").addEventListener("submit",async(e)=>{
+  e.preventDefault(); const err=document.getElementById("gateErr"); err.textContent="";
+  const pw=document.getElementById("gatePw").value;
+  try{
+    if(gateMode==="create"){ const pw2=document.getElementById("gatePw2").value;
+      if(pw.length<4){ err.textContent="Use ao menos 4 caracteres."; return; }
+      if(pw!==pw2){ err.textContent="As senhas não conferem."; return; }
+      await adminCall("set_password",{password:pw}); }
+    PW=pw; await adminCall("login"); sessionStorage.setItem("tv_pw",PW); enterApp();
+  }catch(ex){ PW=null; err.textContent=ex.message||"Senha incorreta."; }
+});
+function enterApp(){ document.getElementById("gate").classList.add("hidden");
+  document.getElementById("hdr").classList.remove("hidden"); document.getElementById("app").classList.remove("hidden");
+  load(); setInterval(load,30000); }
+function logout(){ PW=null; sessionStorage.removeItem("tv_pw"); location.reload(); }
+
+// ===== Dados =====
+async function load(){
+  try{
+    const [m,s,sc]=await Promise.all([
+      rest("/tv_videos?select=*&order=created_at.desc"),
+      rest("/tv_screens?select=*&order=code.asc"),
+      rest("/tv_schedules?select=*&order=created_at.asc"),
+    ]);
+    MEDIA=Array.isArray(m)?m:[]; SCREENS=Array.isArray(s)?s:[]; SCHEDULES=Array.isArray(sc)?sc:[];
+    renderMedia(); renderScreens();
+  }catch(e){}
+}
+function mediaById(id){ return MEDIA.find(v=>v.id===id); }
+
+function renderMedia(){
+  const el=document.getElementById("media");
+  if(!MEDIA.length){ el.innerHTML='<div class="empty">Nada enviado ainda.</div>'; return; }
+  el.innerHTML="";
+  MEDIA.forEach(v=>{
+    const isImg=v.kind==="image";
+    const d=document.createElement("div"); d.className="item";
+    d.innerHTML=`<span class="badge">${isImg?"🖼 imagem":"🎞 vídeo"}</span>
+      <div class="title">${esc(v.title)} <small>· ${fmtSize(v.size)}${isImg?" · "+v.duration+"s":(v.duration?" · "+fmtDur(v.duration):"")}</small>
+      ${v.caption?`<br><span class="cap">🏷 ${esc(v.caption)}</span>`:""}</div>
+      <button class="btn sm" style="background:transparent;border:1px solid var(--line);color:var(--muted)">editar</button>
+      <button class="btn danger sm">excluir</button>`;
+    const btns=d.querySelectorAll("button");
+    btns[0].onclick=()=>openMedia(v); btns[1].onclick=()=>delMedia(v.id);
+    el.appendChild(d);
+  });
+}
+function renderScreens(){
+  const el=document.getElementById("screens");
+  if(!SCREENS.length){ el.innerHTML='<div class="empty">Nenhuma tela cadastrada.</div>'; return; }
+  el.innerHTML="";
+  SCREENS.forEach(s=>{
+    const on=online(s.last_seen);
+    const np=s.now_playing?(mediaById(s.now_playing)?.title||"…"):"—";
+    const nSched=SCHEDULES.filter(x=>x.code===s.code).length;
+    const d=document.createElement("div"); d.className="item screen";
+    d.innerHTML=`<span class="dot ${s.last_seen?(on?'on':'off'):'idle'}"></span>
+      <div class="title">${esc(s.name)} <span class="muted">(${s.code})</span><br>
+      <span class="muted">${(s.playlist||[]).length} no padrão${nSched?` · ${nSched} agendamento(s)`:""} · ${ago(s.last_seen)}${on?' · tocando: '+esc(np):''}</span></div>
+      <span class="pill">editar ›</span>`;
+    d.onclick=()=>openScreen(s.code); el.appendChild(d);
+  });
+}
+
+// ===== Picker reutilizável (checkbox + ordenar) =====
+function buildPicker(container, selectedIds){
+  const inList=selectedIds||[];
+  const ordered=[...inList.map(id=>mediaById(id)).filter(Boolean), ...MEDIA.filter(v=>!inList.includes(v.id))];
+  container.innerHTML="";
+  if(!MEDIA.length){ container.innerHTML='<div class="empty">Envie vídeos/imagens primeiro.</div>'; return; }
+  ordered.forEach(v=>{
+    const row=document.createElement("label"); row.className="chk"; row.dataset.id=v.id;
+    row.innerHTML=`<input type="checkbox" ${inList.includes(v.id)?"checked":""}>
+      <span class="badge">${v.kind==="image"?"🖼":"🎞"}</span>
+      <span class="title" style="flex:1">${esc(v.title)}${v.caption?` <span class="cap">· ${esc(v.caption)}</span>`:""}</span>
+      <span class="ord"><button type="button" onclick="pmove(this,-1)">▲</button><button type="button" onclick="pmove(this,1)">▼</button></span>`;
+    container.appendChild(row);
+  });
+}
+function pmove(btn,dir){ const row=btn.closest(".chk"), list=row.parentNode;
+  if(dir<0&&row.previousElementSibling) list.insertBefore(row,row.previousElementSibling);
+  if(dir>0&&row.nextElementSibling) list.insertBefore(row.nextElementSibling,row); }
+function readPicker(container){ return [...container.querySelectorAll(".chk")].filter(r=>r.querySelector("input").checked).map(r=>r.dataset.id); }
+
+// ===== Telas =====
+async function addScreen(){
+  const code=document.getElementById("scCode").value.trim(), name=document.getElementById("scName").value.trim();
+  if(!code) return alert("Informe o código.");
+  try{ await adminCall("create_screen",{code,name}); }catch(e){ return alert(e.message); }
+  document.getElementById("scCode").value=""; document.getElementById("scName").value=""; load();
+}
+function openScreen(code){
+  editing=SCREENS.find(s=>s.code===code); if(!editing) return;
+  document.getElementById("dlgTitle").textContent=editing.name+" ("+editing.code+")";
+  const on=online(editing.last_seen);
+  document.getElementById("dlgStatus").innerHTML=
+    `${editing.last_seen?(on?'🟢 online':'🔴 offline'):'⚪ nunca conectou'} · ${ago(editing.last_seen)}`+
+    (editing.storage_free_mb?` · ${editing.storage_free_mb} MB livres na TV`:"");
+  buildPicker(document.getElementById("dlgList"), editing.playlist||[]);
+  renderSchedules();
+  dlg.showModal();
+}
+async function savePlaylist(){
+  try{ await adminCall("update_screen",{code:editing.code, playlist:readPicker(document.getElementById("dlgList"))}); }
+  catch(e){ return alert(e.message); }
+  await load(); editing=SCREENS.find(s=>s.code===editing.code); alert("Playlist padrão salva.");
+}
+async function removeScreen(){ if(!confirm("Excluir a tela "+editing.code+"? (remove também os agendamentos dela)")) return;
+  try{ await adminCall("delete_screen",{code:editing.code}); }catch(e){ return alert(e.message); } dlg.close(); load(); }
+
+// ===== Agendamentos =====
+function renderSchedules(){
+  const el=document.getElementById("schedList");
+  const mine=SCHEDULES.filter(s=>s.code===editing.code);
+  if(!mine.length){ el.innerHTML='<div class="empty">Sem agendamentos — a tela usa a playlist padrão o dia todo.</div>'; return; }
+  el.innerHTML="";
+  mine.forEach(s=>{
+    const d=document.createElement("div"); d.className="sched";
+    d.innerHTML=`<div class="row" style="justify-content:space-between">
+      <div><b>${esc(s.label||"Agendamento")}</b><br>
+      <span class="muted">${minToHHMM(s.start_min)}–${minToHHMM(s.end_min)} · ${daysLabel(s.days)} · ${(s.playlist||[]).length} item(ns)</span></div>
+      <button class="btn sm" style="background:transparent;border:1px solid var(--line);color:var(--muted)">editar</button></div>`;
+    d.querySelector("button").onclick=()=>openSchedule(s);
+    el.appendChild(d);
+  });
+}
+function openSchedule(s){
+  schedEditing=s||null;
+  document.getElementById("sLabel").value=s?.label||"";
+  document.getElementById("sStart").value=minToHHMM(s?s.start_min:480);
+  document.getElementById("sEnd").value=minToHHMM(s?s.end_min:720);
+  const daysSel=new Set(s?.days||[]);
+  const dd=document.getElementById("sDays"); dd.innerHTML="";
+  DAYS.forEach((lbl,i)=>{ const b=document.createElement("div"); b.className="day"+(daysSel.has(i)?" on":""); b.textContent=lbl;
+    b.onclick=()=>b.classList.toggle("on"); b.dataset.d=i; dd.appendChild(b); });
+  buildPicker(document.getElementById("sList"), s?.playlist||[]);
+  document.getElementById("sDel").style.display=s?"inline-block":"none";
+  schedDlg.showModal();
+}
+async function saveSchedule(){
+  const days=[...document.querySelectorAll("#sDays .day.on")].map(b=>Number(b.dataset.d));
+  const payload={ code:editing.code, label:document.getElementById("sLabel").value.trim(),
+    days, start_min:hhmmToMin(document.getElementById("sStart").value), end_min:hhmmToMin(document.getElementById("sEnd").value),
+    playlist:readPicker(document.getElementById("sList")) };
+  if(schedEditing) payload.id=schedEditing.id;
+  try{ await adminCall("save_schedule", payload); }catch(e){ return alert(e.message); }
+  schedDlg.close(); await load(); editing=SCREENS.find(s=>s.code===editing.code); renderSchedules();
+}
+async function deleteSchedule(){ if(!schedEditing||!confirm("Excluir este agendamento?")) return;
+  try{ await adminCall("delete_schedule",{id:schedEditing.id}); }catch(e){ return alert(e.message); }
+  schedDlg.close(); await load(); renderSchedules(); }
+
+// ===== Upload (vídeo ou imagem) =====
+function uploadMedia(){
+  const f=document.getElementById("vFile").files[0]; if(!f) return alert("Escolha um arquivo.");
+  const isImg=f.type.startsWith("image/");
+  if(!isImg && f.size>48*1048576){
+    return alert("Este vídeo tem "+(f.size/1048576).toFixed(0)+" MB. O limite é 50 MB.\n\nComprima antes: arraste o vídeo em 'Comprimir Video.bat' na pasta do projeto, e suba o arquivo -comprimido.mp4.");
+  }
+  const title=document.getElementById("vTitle").value.trim();
+  const caption=document.getElementById("vCap").value.trim();
+  const ext=(f.name.split(".").pop()||"").toLowerCase();
+  if(isImg){
+    const dur=Math.max(2,Math.min(60,Number(document.getElementById("vDur").value)||8));
+    doUpload(f,title,caption,ext,dur);
+  } else {
+    const vurl=URL.createObjectURL(f); const probe=document.createElement("video"); probe.preload="metadata"; probe.src=vurl;
+    probe.onloadedmetadata=()=>{ URL.revokeObjectURL(vurl); doUpload(f,title,caption,ext,Math.round(probe.duration||0)); };
+    probe.onerror=()=>doUpload(f,title,caption,ext,0);
+  }
+}
+async function doUpload(file,title,caption,ext,duration){
+  const prog=document.getElementById("upProg"), msg=document.getElementById("upMsg"), btn=document.getElementById("upBtn");
+  btn.disabled=true; msg.textContent="Preparando…";
+  try{
+    const su=await adminCall("signed_upload",{ext});
+    prog.style.display="block"; prog.value=0; msg.textContent="Enviando…";
+    await new Promise((res,rej)=>{ const x=new XMLHttpRequest(); x.open("PUT",su.signedUrl);
+      x.setRequestHeader("Content-Type",file.type||"application/octet-stream");
+      x.upload.onprogress=e=>{ if(e.lengthComputable) prog.value=Math.round(e.loaded/e.total*100); };
+      x.onload=()=> (x.status>=200&&x.status<300)?res():rej(new Error("upload "+x.status));
+      x.onerror=()=>rej(new Error("falha de conexão")); x.send(file); });
+    msg.textContent="Registrando…";
+    await adminCall("add_video",{id:su.id,path:su.path,title:title||file.name,size:file.size,duration,caption});
+    msg.textContent="✓ Enviado."; document.getElementById("vFile").value=""; document.getElementById("vTitle").value=""; document.getElementById("vCap").value="";
+    load(); setTimeout(()=>msg.textContent="",3000);
+  }catch(e){ msg.textContent="Erro: "+e.message; }
+  finally{ btn.disabled=false; prog.style.display="none"; }
+}
+function openMedia(v){
+  mediaEditing=v;
+  document.getElementById("mTitle").value=v.title||"";
+  document.getElementById("mCap").value=v.caption||"";
+  document.getElementById("mDurWrap").style.display=v.kind==="image"?"block":"none";
+  document.getElementById("mDur").value=v.duration||8;
+  mediaDlg.showModal();
+}
+async function saveMedia(){
+  const patch={ id:mediaEditing.id, title:document.getElementById("mTitle").value.trim(), caption:document.getElementById("mCap").value.trim() };
+  if(mediaEditing.kind==="image") patch.duration=Math.max(2,Math.min(60,Number(document.getElementById("mDur").value)||8));
+  try{ await adminCall("update_video", patch); }catch(e){ return alert(e.message); }
+  mediaDlg.close(); load();
+}
+async function delMedia(id){ if(!confirm("Excluir este item? Ele sai de todas as telas e agendamentos.")) return;
+  try{ await adminCall("delete_video",{id}); }catch(e){ return alert(e.message); } load(); }
+
+setInterval(()=>{ const c=document.getElementById("clock"); if(c) c.textContent=new Date().toLocaleTimeString("pt-BR"); },1000);
+initGate();
+</script>
+</body>
+</html>
