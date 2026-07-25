@@ -420,7 +420,7 @@ async function addWeather(){
     await adminCall("add_info",{kind:"weather",title:"Clima · "+c.city,config:c}); load();
   }catch(e){ alert("Erro: "+e.message); }
 }
-async function addNews(){ try{ await adminCall("add_info",{kind:"news",title:"Notícias"}); load(); }catch(e){ alert(e.message); } }
+async function addNews(){ try{ await adminCall("add_info",{kind:"news",title:"Notícias",duration:42}); load(); }catch(e){ alert(e.message); } }
 async function addClock(){ try{ await adminCall("add_info",{kind:"clock",title:"Relógio"}); load(); }catch(e){ alert(e.message); } }
 async function addMessage(){
   const text=prompt("Escreva o aviso (ex.: Promoção de inverno!):"); if(!text) return;
