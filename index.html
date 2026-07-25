@@ -107,6 +107,15 @@
     </div>
     <progress id="upProg" value="0" max="100" style="display:none"></progress>
     <div class="muted" id="upMsg"></div>
+    <div class="up" style="border-top:1px dashed var(--line)">
+      <div class="muted" style="margin-bottom:8px">Slides de informação (viram itens da playlist):</div>
+      <div class="row wrap">
+        <button class="btn sm" style="background:transparent;border:1px solid var(--line);color:var(--text)" onclick="addWeather()">🌦 Clima</button>
+        <button class="btn sm" style="background:transparent;border:1px solid var(--line);color:var(--text)" onclick="addNews()">📰 Notícias</button>
+        <button class="btn sm" style="background:transparent;border:1px solid var(--line);color:var(--text)" onclick="addClock()">🕐 Relógio</button>
+        <button class="btn sm" style="background:transparent;border:1px solid var(--line);color:var(--text)" onclick="addMessage()">💬 Aviso</button>
+      </div>
+    </div>
     <div class="list" id="media"></div>
   </section>
 </main>
@@ -155,8 +164,9 @@
 <dialog id="mediaDlg">
   <h2 style="color:var(--gold);margin-top:0">Editar item</h2>
   <label class="fld">Título</label><input id="mTitle" />
-  <label class="fld">Preço / legenda</label><input id="mCap" placeholder="Ex.: R$ 49,90" />
-  <div id="mDurWrap"><label class="fld">Duração da imagem (seg)</label><input id="mDur" type="number" min="2" max="60" /></div>
+  <div id="mCapWrap"><label class="fld">Preço / legenda sobre o conteúdo</label><input id="mCap" placeholder="Ex.: R$ 49,90" /></div>
+  <div id="mExtraWrap"><label class="fld" id="mExtraLabel">Texto</label><input id="mExtra" /></div>
+  <div id="mDurWrap"><label class="fld">Duração (seg)</label><input id="mDur" type="number" min="2" max="120" /></div>
   <div class="row" style="margin-top:16px;justify-content:flex-end">
     <button class="ghost" onclick="mediaDlg.close()">Cancelar</button>
     <button class="btn" onclick="saveMedia()">Salvar</button>
@@ -189,6 +199,9 @@ function esc(t){ return String(t||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&l
 function minToHHMM(m){ return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); }
 function hhmmToMin(s){ const[a,b]=(s||"0:0").split(":").map(Number); return a*60+b; }
 function daysLabel(arr){ if(!arr||!arr.length) return "todos os dias"; return arr.slice().sort().map(d=>DAYS[d]).join(", "); }
+function isInfo(k){ return ["weather","news","clock","message"].includes(k); }
+function kindIcon(k){ return ({image:"🖼",weather:"🌦",news:"📰",clock:"🕐",message:"💬"})[k]||"🎞"; }
+function kindLabel(k){ return ({image:"imagem",weather:"clima",news:"notícias",clock:"relógio",message:"aviso"})[k]||"vídeo"; }
 
 // ===== Gate =====
 let gateMode="login";
@@ -240,11 +253,12 @@ function renderMedia(){
   if(!MEDIA.length){ el.innerHTML='<div class="empty">Nada enviado ainda.</div>'; return; }
   el.innerHTML="";
   MEDIA.forEach(v=>{
-    const isImg=v.kind==="image";
+    const info=isInfo(v.kind);
+    const meta = v.kind==="video" ? (fmtSize(v.size)+(v.duration?" · "+fmtDur(v.duration):"")) : ((v.duration||"?")+"s");
     const d=document.createElement("div"); d.className="item";
-    d.innerHTML=`<span class="badge">${isImg?"🖼 imagem":"🎞 vídeo"}</span>
-      <div class="title">${esc(v.title)} <small>· ${fmtSize(v.size)}${isImg?" · "+v.duration+"s":(v.duration?" · "+fmtDur(v.duration):"")}</small>
-      ${v.caption?`<br><span class="cap">🏷 ${esc(v.caption)}</span>`:""}</div>
+    d.innerHTML=`<span class="badge">${kindIcon(v.kind)} ${kindLabel(v.kind)}</span>
+      <div class="title">${esc(v.title)} <small>· ${meta}</small>
+      ${v.caption&&!info?`<br><span class="cap">🏷 ${esc(v.caption)}</span>`:""}</div>
       <button class="btn sm" style="background:transparent;border:1px solid var(--line);color:var(--muted)">editar</button>
       <button class="btn danger sm">excluir</button>`;
     const btns=d.querySelectorAll("button");
@@ -278,8 +292,8 @@ function buildPicker(container, selectedIds){
   ordered.forEach(v=>{
     const row=document.createElement("label"); row.className="chk"; row.dataset.id=v.id;
     row.innerHTML=`<input type="checkbox" ${inList.includes(v.id)?"checked":""}>
-      <span class="badge">${v.kind==="image"?"🖼":"🎞"}</span>
-      <span class="title" style="flex:1">${esc(v.title)}${v.caption?` <span class="cap">· ${esc(v.caption)}</span>`:""}</span>
+      <span class="badge">${kindIcon(v.kind)}</span>
+      <span class="title" style="flex:1">${esc(v.title)}${v.caption&&!isInfo(v.kind)?` <span class="cap">· ${esc(v.caption)}</span>`:""}</span>
       <span class="ord"><button type="button" onclick="pmove(this,-1)">▲</button><button type="button" onclick="pmove(this,1)">▼</button></span>`;
     container.appendChild(row);
   });
@@ -394,17 +408,50 @@ async function doUpload(file,title,caption,ext,duration){
   }catch(e){ msg.textContent="Erro: "+e.message; }
   finally{ btn.disabled=false; prog.style.display="none"; }
 }
+// ---- Slides de informação ----
+async function geocode(city){
+  const g=await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&language=pt&format=json&name="+encodeURIComponent(city))).json();
+  const r=g.results&&g.results[0]; if(!r) return null;
+  return { lat:r.latitude, lon:r.longitude, city:r.name+(r.admin1?" - "+r.admin1:"") };
+}
+async function addWeather(){
+  const city=prompt("Cidade da loja (ex.: Jandaia do Sul):"); if(!city) return;
+  try{ const c=await geocode(city); if(!c) return alert("Cidade não encontrada. Tente o nome completo.");
+    await adminCall("add_info",{kind:"weather",title:"Clima · "+c.city,config:c}); load();
+  }catch(e){ alert("Erro: "+e.message); }
+}
+async function addNews(){ try{ await adminCall("add_info",{kind:"news",title:"Notícias"}); load(); }catch(e){ alert(e.message); } }
+async function addClock(){ try{ await adminCall("add_info",{kind:"clock",title:"Relógio"}); load(); }catch(e){ alert(e.message); } }
+async function addMessage(){
+  const text=prompt("Escreva o aviso (ex.: Promoção de inverno!):"); if(!text) return;
+  try{ await adminCall("add_info",{kind:"message",title:"Aviso: "+text.slice(0,24),config:{text}}); load(); }catch(e){ alert(e.message); }
+}
+
 function openMedia(v){
-  mediaEditing=v;
+  mediaEditing=v; const info=isInfo(v.kind);
   document.getElementById("mTitle").value=v.title||"";
+  document.getElementById("mCapWrap").style.display=info?"none":"block";
   document.getElementById("mCap").value=v.caption||"";
-  document.getElementById("mDurWrap").style.display=v.kind==="image"?"block":"none";
+  document.getElementById("mDurWrap").style.display=(v.kind==="image"||info)?"block":"none";
   document.getElementById("mDur").value=v.duration||8;
+  const ew=document.getElementById("mExtraWrap");
+  if(v.kind==="message"){ ew.style.display="block"; document.getElementById("mExtraLabel").textContent="Texto do aviso"; document.getElementById("mExtra").value=(v.config&&v.config.text)||""; }
+  else if(v.kind==="weather"){ ew.style.display="block"; document.getElementById("mExtraLabel").textContent="Cidade"; document.getElementById("mExtra").value=(v.config&&v.config.city)||""; }
+  else ew.style.display="none";
   mediaDlg.showModal();
 }
 async function saveMedia(){
-  const patch={ id:mediaEditing.id, title:document.getElementById("mTitle").value.trim(), caption:document.getElementById("mCap").value.trim() };
-  if(mediaEditing.kind==="image") patch.duration=Math.max(2,Math.min(60,Number(document.getElementById("mDur").value)||8));
+  const v=mediaEditing, info=isInfo(v.kind);
+  const patch={ id:v.id, title:document.getElementById("mTitle").value.trim() };
+  if(!info) patch.caption=document.getElementById("mCap").value.trim();
+  if(v.kind==="image"||info) patch.duration=Math.max(2,Math.min(120,Number(document.getElementById("mDur").value)||8));
+  if(v.kind==="message"){ patch.config=Object.assign({},v.config,{text:document.getElementById("mExtra").value.trim()}); }
+  else if(v.kind==="weather"){
+    const city=document.getElementById("mExtra").value.trim();
+    if(city && city!==(v.config&&v.config.city)){
+      const c=await geocode(city); if(!c) return alert("Cidade não encontrada."); patch.config=c;
+    }
+  }
   try{ await adminCall("update_video", patch); }catch(e){ return alert(e.message); }
   mediaDlg.close(); load();
 }
